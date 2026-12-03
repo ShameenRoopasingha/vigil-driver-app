@@ -41,7 +41,8 @@
           "cameraPermission": "Allow Vigil Driver App to use your camera for profile pictures."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

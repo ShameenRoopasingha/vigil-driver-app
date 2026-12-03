@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { apiClient } from '../api/client';
 import { locationService } from '../services/locationService';
+import { registerDriverPushToken } from '../services/pushNotificationService';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { colors, themeStyles } from '../theme';
@@ -113,6 +114,7 @@ export default function DashboardScreen({ navigation: propNavigation }: { naviga
         if (response.data.driver) {
           setDriverData(response.data.driver);
           await AsyncStorage.setItem('driverData', JSON.stringify(response.data.driver));
+          void registerDriverPushToken();
         }
 
         // Auto-resume live location tracking if an ongoing tour exists

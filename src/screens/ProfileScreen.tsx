@@ -20,6 +20,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { apiClient } from '../api/client';
 import { locationService } from '../services/locationService';
+import { unregisterDriverPushToken } from '../services/pushNotificationService';
 import {
   DriverProfileDetailsSchema,
   DriverEmailUpdateSchema,
@@ -344,6 +345,7 @@ export default function ProfileScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
+            await unregisterDriverPushToken();
             await locationService.stopTripTracking();
             await locationService.clearOfflineQueue();
           } catch {}

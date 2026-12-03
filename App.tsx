@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import Toast from 'react-native-toast-message';
 import { toastConfig } from './src/utils/toast';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { LanguageProvider } from './src/context/LanguageContext';
+import { setupPushNotificationListeners } from './src/services/pushNotificationService';
 import './global.css';
 
 import { RootStackParamList } from './src/navigation/types';
@@ -30,6 +31,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppContent() {
   const { isDark, colors } = useTheme();
+
+  useEffect(() => {
+    const cleanup = setupPushNotificationListeners();
+    return cleanup;
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
