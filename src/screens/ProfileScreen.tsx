@@ -68,6 +68,7 @@ export default function ProfileScreen() {
   // Email form state
   const [currentEmail, setCurrentEmail] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
 
   // Password form state
@@ -115,14 +116,8 @@ export default function ProfileScreen() {
         // Keep local cache up to date
         await AsyncStorage.setItem('driverData', JSON.stringify(d));
       }
-    } catch (err) {
-      console.warn('[ProfileScreen] Could not refresh profile from API:', err);
-      setDriverName((prev) => prev || 'Sunil Wickramasinghe');
-      setEditName((prev) => prev || 'Sunil Wickramasinghe');
-      setInitialDriverName((prev) => prev || 'Sunil Wickramasinghe');
-      setCurrentEmail((prev) => prev || 'sunil.w@vigiltours.lk');
-      setNewEmail((prev) => prev || 'sunil.w@vigiltours.lk');
-      setCompanyName((prev) => prev || 'Ceylon Horizon Fleet');
+    } catch (err: any) {
+      console.warn('[ProfileScreen] Could not refresh profile from API:', err?.response?.status || err?.message || 'network_error');
     } finally {
       setLoading(false);
     }
@@ -265,9 +260,12 @@ export default function ProfileScreen() {
   };
 
   const handleUpdateEmail = async () => {
-    const validation = DriverEmailUpdateSchema.safeParse({ email: newEmail });
+    const validation = DriverEmailUpdateSchema.safeParse({
+      email: newEmail,
+      currentPassword: emailCurrentPassword,
+    });
     if (!validation.success) {
-      toast.warning('Validation Error', validation.error.issues[0]?.message || 'Please enter a valid email address.');
+      toast.warning('Validation Error', validation.error.issues[0]?.message || 'Please enter a valid email address and your current password.');
       return;
     }
 
@@ -279,9 +277,13 @@ export default function ProfileScreen() {
 
     setEmailSaving(true);
     try {
-      const res = await apiClient.put('/driver/profile', { email: trimmed });
+      const res = await apiClient.put('/driver/profile', {
+        email: trimmed,
+        currentPassword: validation.data.currentPassword,
+      });
       if (res.data?.success) {
         setCurrentEmail(trimmed);
+        setEmailCurrentPassword('');
         if (res.data.data?.token) {
           await setDriverToken(res.data.data.token);
         }
@@ -294,7 +296,7 @@ export default function ProfileScreen() {
         toast.error('Update Failed', res.data?.error || 'Could not update email');
       }
     } catch (error: any) {
-      const msg = error.response?.data?.error || error.message || 'Network error while updating email';
+      const msg = error.response?.data?.error || 'Network error while updating email';
       toast.error('Update Failed', msg);
     } finally {
       setEmailSaving(false);
@@ -321,6 +323,9 @@ export default function ProfileScreen() {
       });
 
       if (res.data?.success) {
+        if (res.data.data?.token) {
+          await setDriverToken(res.data.data.token);
+        }
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
@@ -330,7 +335,7 @@ export default function ProfileScreen() {
         toast.error('Update Failed', res.data?.error || 'Could not change password');
       }
     } catch (error: any) {
-      const msg = error.response?.data?.error || error.message || 'Network error while changing password';
+      const msg = error.response?.data?.error || 'Network error while changing password';
       toast.error('Update Failed', msg);
     } finally {
       setPasswordSaving(false);
@@ -1158,7 +1163,30 @@ export default function ProfileScreen() {
               />
 
               {isEmailDirty ? (
-                <TouchableOpacity
+                <>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: themeColors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+                    Current Password Required
+                  </Text>
+                  <TextInput
+                    style={{
+                      backgroundColor: isDark ? '#141C2B' : '#f8fafc',
+                      borderWidth: 1.5,
+                      borderColor: themeColors.cardBorder,
+                      borderRadius: 14,
+                      paddingHorizontal: 14,
+                      paddingVertical: 11,
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: themeColors.textPrimary,
+                      marginBottom: 12,
+                    }}
+                    placeholder="Enter current password to confirm"
+                    placeholderTextColor={themeColors.textMuted}
+                    value={emailCurrentPassword}
+                    onChangeText={setEmailCurrentPassword}
+                    secureTextEntry
+                  />
+                  <TouchableOpacity
                   onPress={handleUpdateEmail}
                   disabled={emailSaving}
                   activeOpacity={0.8}
@@ -1185,6 +1213,7 @@ export default function ProfileScreen() {
                     <Text style={{ color: '#ffffff', fontWeight: '900', fontSize: 13 }}>💾 Save Email Address</Text>
                   )}
                 </TouchableOpacity>
+                </>
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 }}>
                   <Text style={{ color: isDark ? '#34D399' : '#16a34a', fontSize: 12, fontWeight: '700' }}>✓ Email is verified and active</Text>

@@ -12,6 +12,7 @@ import { colors, themeStyles } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DashboardSkeleton } from '../components/Skeleton';
+import { isSafeNavigationUrl } from '../utils/urlSecurity';
 
 type DashboardNavigationProp = NativeStackNavigationProp<RootStackParamList, 'Dashboard'>;
 
@@ -49,36 +50,6 @@ interface DriverProfile {
   companyLogoUrl?: string | null;
   companyPhone?: string | null;
 }
-
-const CACHED_DRIVER: DriverProfile = {
-  id: 'DRV-102',
-  name: 'Sunil Wickramasinghe',
-  email: 'sunil.w@vigiltours.lk',
-  companyName: 'Ceylon Horizon Fleet',
-  companyPhone: '+94 77 123 4567',
-  avatarUrl: null,
-};
-
-const CACHED_TOURS: Tour[] = [
-  {
-    id: 'TR-8921',
-    customerName: 'Alexander Wright (UK)',
-    vehicleNo: 'WP CAD-4921',
-    startDate: '2026-10-25',
-    endDate: '2026-10-28',
-    destination: 'Kandy - Sigiriya - Ella Cultural Triangle',
-    status: 'ONGOING',
-  },
-  {
-    id: 'TR-8924',
-    customerName: 'Elena Rostova (DE)',
-    vehicleNo: 'WP CBA-1188',
-    startDate: '2026-10-29',
-    endDate: '2026-11-02',
-    destination: 'Southern Coastline & Yala Safari',
-    status: 'CONFIRMED',
-  },
-];
 
 let hasShownWelcomeThisSession = false;
 
@@ -128,10 +99,8 @@ export default function DashboardScreen({ navigation: propNavigation }: { naviga
         }
       }
     } catch (error: any) {
-      console.warn('[Dashboard] Offline/Error fetching tours, falling back to cached offline tours:', error?.message);
-      setTours(CACHED_TOURS);
-      setDriverData((prev) => (prev.name ? prev : CACHED_DRIVER));
-      setSyncError(null);
+      console.warn('[Dashboard] Offline/Error fetching tours:', error?.response?.status || error?.message || 'network_error');
+      setSyncError('Offline or unable to sync live tours from dispatch server.');
     } finally {
       setLoading(false);
       if (!hasShownWelcomeThisSession) {
@@ -385,11 +354,14 @@ export default function DashboardScreen({ navigation: propNavigation }: { naviga
               </View>
             ) : null}
 
-            {item.handoverDetails.googleMapsUrl ? (
+            {item.handoverDetails.googleMapsUrl && isSafeNavigationUrl(item.handoverDetails.googleMapsUrl) ? (
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => {
-                  Linking.openURL(item.handoverDetails!.googleMapsUrl!);
+                  const targetUrl = item.handoverDetails?.googleMapsUrl;
+                  if (targetUrl && isSafeNavigationUrl(targetUrl)) {
+                    Linking.openURL(targetUrl).catch(() => {});
+                  }
                 }}
                 style={{ backgroundColor: colors.telemetry.idleDark, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
               >

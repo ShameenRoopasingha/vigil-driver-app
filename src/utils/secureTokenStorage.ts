@@ -10,44 +10,40 @@ type SecureStoreLike = {
 
 function getNativeSecureStore(): SecureStoreLike | null {
   try {
-    // Load dynamically so OTA bundles stay compatible even before native rebuild includes expo-secure-store.
+    // Load dynamically to access hardware-backed Keystore / Keychain encryption
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('expo-secure-store') as SecureStoreLike;
     if (mod && typeof mod.getItemAsync === 'function' && typeof mod.setItemAsync === 'function') {
       return mod;
     }
   } catch {
-    // Native module not bundled in current binary; fallback cleanly.
+    // expo-secure-store unavailable
   }
   return null;
 }
 
 export async function setDriverToken(token: string): Promise<void> {
   const store = getNativeSecureStore();
-  if (store?.setItemAsync) {
-    await store.setItemAsync(DRIVER_TOKEN_KEY, token);
-    await AsyncStorage.removeItem(DRIVER_TOKEN_KEY);
-    return;
+  if (!store?.setItemAsync) {
+    throw new Error('Secure credential storage is unavailable on this device');
   }
-  await AsyncStorage.setItem(DRIVER_TOKEN_KEY, token);
+  await store.setItemAsync(DRIVER_TOKEN_KEY, token);
+  // Purge any plaintext legacy entry in AsyncStorage (ASVS V14.3)
+  await AsyncStorage.removeItem(DRIVER_TOKEN_KEY).catch(() => {});
 }
 
 export async function getDriverToken(): Promise<string | null> {
   const store = getNativeSecureStore();
-  if (store?.getItemAsync) {
-    const secureVal = await store.getItemAsync(DRIVER_TOKEN_KEY);
-    if (secureVal) {
-      return secureVal;
-    }
-    const legacy = await AsyncStorage.getItem(DRIVER_TOKEN_KEY);
-    if (legacy && store.setItemAsync) {
-      await store.setItemAsync(DRIVER_TOKEN_KEY, legacy);
-      await AsyncStorage.removeItem(DRIVER_TOKEN_KEY);
-      return legacy;
-    }
+  if (!store?.getItemAsync) {
     return null;
   }
-  return AsyncStorage.getItem(DRIVER_TOKEN_KEY);
+  const secureVal = await store.getItemAsync(DRIVER_TOKEN_KEY);
+  if (secureVal) {
+    return secureVal;
+  }
+  // Remove any legacy unencrypted token rather than continuing to trust plaintext AsyncStorage
+  await AsyncStorage.removeItem(DRIVER_TOKEN_KEY).catch(() => {});
+  return null;
 }
 
 export async function clearDriverToken(): Promise<void> {
@@ -55,5 +51,5 @@ export async function clearDriverToken(): Promise<void> {
   if (store?.deleteItemAsync) {
     await store.deleteItemAsync(DRIVER_TOKEN_KEY).catch(() => {});
   }
-  await AsyncStorage.removeItem(DRIVER_TOKEN_KEY);
+  await AsyncStorage.removeItem(DRIVER_TOKEN_KEY).catch(() => {});
 }

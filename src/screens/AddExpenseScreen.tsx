@@ -114,7 +114,7 @@ export default function AddExpenseScreen() {
                 toast.error('Save Failed', response.data?.error || 'Failed to save expense');
               }
             } catch (error: any) {
-              console.error(error);
+              console.warn('[AddExpense] Failed to save expense:', error?.response?.status || error?.message || 'network_error');
               toast.error('Network Error', error.response?.data?.error || 'Could not save expense.');
             } finally {
               setLoading(false);

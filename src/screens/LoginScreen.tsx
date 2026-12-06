@@ -18,38 +18,58 @@ export default function LoginScreen() {
   const { isDark, colors: themeColors } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [focusedInput, setFocusedInput] = useState<'email' | 'password' | null>(null);
+  const [focusedInput, setFocusedInput] = useState<'email' | 'password' | 'totp' | null>(null);
   const navigation = useNavigation<LoginScreenNavigationProp>();
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
-    const trimmedPassword = password.trim();
 
-    const validation = DriverLoginInputSchema.safeParse({ email: trimmedEmail, password: trimmedPassword });
+    const validation = DriverLoginInputSchema.safeParse({ email: trimmedEmail, password });
     if (!validation.success) {
       toast.warning('Validation Error', validation.error.issues[0]?.message || 'Please enter your driver email and password');
       return;
     }
 
+    if (mfaRequired && !totpCode.trim()) {
+      toast.warning('Verification Code Required', 'Enter the 6-digit authenticator or backup code.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const response = await apiClient.post('/driver/login', { 
-        email: validation.data.email, 
-        password: validation.data.password 
+      const response = await apiClient.post('/driver/login', {
+        email: validation.data.email,
+        password: validation.data.password,
+        ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
       });
-      
+
       if (response.data?.success && response.data?.data?.token) {
         await setDriverToken(response.data.data.token);
         await AsyncStorage.setItem('driverData', JSON.stringify(response.data.data.driver));
+        setMfaRequired(false);
+        setTotpCode('');
         toast.success('Welcome back!', 'Authenticated to VIGIL Fleet Radar');
         navigation.replace('Dashboard');
+      } else if (response.data?.code === 'MFA_REQUIRED') {
+        setMfaRequired(true);
+        toast.info('Two-Factor Verification', 'Enter your 6-digit authenticator or backup code.');
       } else {
         toast.error('Login Failed', response.data?.error || 'Invalid credentials');
       }
     } catch (error: any) {
-      console.error(error);
-      toast.error('Login Failed', error.response?.data?.error || 'Cannot connect to server. Check IP address.');
+      const status = error?.response?.status;
+      const errCode = error?.response?.data?.code;
+      const errMsg = error?.response?.data?.error;
+      console.warn('[Login] Authentication attempt failed:', status || error?.message || 'network_error');
+      if (errCode === 'MFA_REQUIRED') {
+        setMfaRequired(true);
+        toast.info('Two-Factor Verification', errMsg || 'Enter your 6-digit authenticator or backup code.');
+      } else {
+        toast.error('Login Failed', errMsg || 'Cannot connect to server. Please check your connection.');
+      }
     } finally {
       setLoading(false);
     }
@@ -180,6 +200,34 @@ export default function LoginScreen() {
           onChangeText={setPassword}
           secureTextEntry
         />
+
+        {mfaRequired && (
+          <>
+            <Text style={{ color: themeColors.textPrimary, marginBottom: 6, fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3 }}>
+              AUTHENTICATOR / BACKUP CODE
+            </Text>
+            <TextInput
+              style={[
+                themeStyles.input,
+                {
+                  marginBottom: 20,
+                  borderColor: focusedInput === 'totp' ? colors.primary[500] : themeColors.cardBorder,
+                  backgroundColor: focusedInput === 'totp' ? (isDark ? '#161E2E' : '#FFFFFF') : (isDark ? '#141C2B' : colors.day.input),
+                  color: themeColors.textPrimary,
+                  letterSpacing: 3,
+                },
+              ]}
+              onFocus={() => setFocusedInput('totp')}
+              onBlur={() => setFocusedInput(null)}
+              placeholder="6-digit code or backup code"
+              placeholderTextColor={themeColors.textMuted}
+              value={totpCode}
+              onChangeText={setTotpCode}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </>
+        )}
 
         {/* Sign In Button (Signature Matte Orange with tactile amber glow) */}
         <TouchableOpacity 

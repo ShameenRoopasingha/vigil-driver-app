@@ -22,6 +22,7 @@ import { colors, themeStyles } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ActiveTourSkeleton } from '../components/Skeleton';
+import { isSafeNavigationUrl, sanitizeDialPhone, sanitizeEmailAddress } from '../utils/urlSecurity';
 
 type ActiveTourRouteProp = RouteProp<RootStackParamList, 'ActiveTour'>;
 type ActiveTourNavigationProp = NativeStackNavigationProp<RootStackParamList, 'ActiveTour'>;
@@ -179,7 +180,7 @@ export default function ActiveTourScreen() {
         toast.error('Error', res.data?.error || 'Failed to submit breakdown report.');
       }
     } catch (err: any) {
-      console.error(err);
+      console.warn('[ActiveTour] Breakdown report failed:', err?.response?.status || err?.message || 'network_error');
       toast.error('Error', err?.response?.data?.error || 'Network error while submitting breakdown report.');
     } finally {
       setBreakdownSubmitting(false);
@@ -228,7 +229,7 @@ export default function ActiveTourScreen() {
         toast.error('Error', res.data?.error || 'Failed to submit handover request.');
       }
     } catch (err: any) {
-      console.error(err);
+      console.warn('[ActiveTour] Handover request failed:', err?.response?.status || err?.message || 'network_error');
       toast.error('Error', err?.response?.data?.error || 'Network error while submitting handover request.');
     } finally {
       setHandoverSubmitting(false);
@@ -281,7 +282,7 @@ export default function ActiveTourScreen() {
         toast.error('Error', res.data?.error || 'Failed to update tour route.');
       }
     } catch (err: any) {
-      console.error(err);
+      console.warn('[ActiveTour] Route update failed:', err?.response?.status || err?.message || 'network_error');
       toast.error('Error', err?.response?.data?.error || 'Network error while updating route.');
     } finally {
       setRouteChangeSubmitting(false);
@@ -310,7 +311,7 @@ export default function ActiveTourScreen() {
         toast.error('Error', 'Failed to load tour details.');
       }
     } catch (error: any) {
-      console.error(error);
+      console.warn('[ActiveTour] Failed to fetch tour:', error?.response?.status || error?.message || 'network_error');
       if (error?.response?.status === 404 || error?.response?.status === 403) {
         Alert.alert(
           'Tour Reassigned',
@@ -322,31 +323,7 @@ export default function ActiveTourScreen() {
         );
         return;
       }
-      console.warn('[ActiveTour] Offline/Error fetching tour, displaying demo tour details');
-      setTour({
-        id: bookingId || 'TR-8921',
-        customerName: 'Alexander Wright',
-        customerPhone: '+44 7911 123456',
-        vehicleNo: 'WP CAD-4921',
-        startDate: '2026-10-25',
-        endDate: '2026-10-28',
-        pickupLocation: 'Bandaranaike International Airport (BIA)',
-        destination: 'Cinnamon Citadel, Kandy',
-        dropLocation: 'Cinnamon Citadel, Kandy',
-        status: 'ONGOING',
-        startMeter: '45210',
-        notes: 'VIP Guests. Prefer scenic mountain routes and tea factory stop.',
-        companyName: 'Ceylon Horizon Fleet',
-        companyPhone: '+94 77 123 4567',
-        intermediateStops: [
-          { id: '1', name: 'Pinnawala Elephant Orphanage', lat: 7.3013, lon: 80.3871 },
-          { id: '2', name: 'Giragama Tea Factory', lat: 7.2789, lon: 80.5312 },
-        ],
-      } as any);
-      setIntermediateStops([
-        { id: '1', name: 'Pinnawala Elephant Orphanage', lat: 7.3013, lon: 80.3871 },
-        { id: '2', name: 'Giragama Tea Factory', lat: 7.2789, lon: 80.5312 },
-      ]);
+      toast.error('Sync Failed', 'Unable to load tour details from dispatch server.');
     } finally {
       setLoading(false);
     }
@@ -391,21 +368,28 @@ export default function ActiveTourScreen() {
   const openHandoverNavigation = (type: 'google' | 'waze') => {
     const handover = tour?.handoverDetails;
     if (type === 'google' && handover?.googleMapsUrl) {
-      Linking.openURL(handover.googleMapsUrl).catch((err) => {
-        console.error('Error opening Google Maps:', err);
+      if (!isSafeNavigationUrl(handover.googleMapsUrl)) {
+        toast.error('Navigation Error', 'Blocked untrusted navigation URL.');
+        return;
+      }
+      Linking.openURL(handover.googleMapsUrl).catch(() => {
         toast.error('Navigation Error', 'Could not open Google Maps navigation.');
       });
       return;
     }
 
     if (type === 'waze' && handover?.wazeUrl) {
+      if (!isSafeNavigationUrl(handover.wazeUrl)) {
+        toast.error('Navigation Error', 'Blocked untrusted navigation URL.');
+        return;
+      }
       Linking.canOpenURL(handover.wazeUrl).then((supported) => {
         if (supported) {
-          Linking.openURL(handover.wazeUrl);
+          Linking.openURL(handover.wazeUrl!);
         } else {
           toast.warning('App Not Installed', 'Waze app is not installed on this device.');
         }
-      }).catch((err) => console.error('Error opening Waze:', err));
+      }).catch(() => {});
       return;
     }
 
@@ -480,8 +464,8 @@ export default function ActiveTourScreen() {
               } else {
                 toast.error('Error', response.data?.error || 'Failed to update trip.');
               }
-            } catch (error) {
-              console.error(error);
+            } catch (error: any) {
+              console.warn('[ActiveTour] Trip status action failed:', error?.response?.status || error?.message || 'network_error');
               toast.error('Network Error', 'Failed to communicate with server.');
             } finally {
               setActionLoading(false);
@@ -988,9 +972,12 @@ export default function ActiveTourScreen() {
             <Text style={{ color: themeColors.textPrimary }} className="font-semibold">Destination:</Text> {tour.destination || 'Not specified'}
           </Text>
 
-          {tour.customerPhone && (
+          {sanitizeDialPhone(tour.customerPhone) && (
             <TouchableOpacity 
-              onPress={() => Linking.openURL(`tel:${tour.customerPhone}`)}
+              onPress={() => {
+                const dial = sanitizeDialPhone(tour.customerPhone);
+                if (dial) Linking.openURL(`tel:${dial}`).catch(() => {});
+              }}
               className="flex-row items-center mt-1 py-1"
             >
               <Text className="text-blue-500 font-bold text-sm">📞 {tour.customerPhone}</Text>
@@ -998,9 +985,12 @@ export default function ActiveTourScreen() {
             </TouchableOpacity>
           )}
 
-          {tour.customerEmail && (
+          {sanitizeEmailAddress(tour.customerEmail) && (
             <TouchableOpacity 
-              onPress={() => Linking.openURL(`mailto:${tour.customerEmail}`)}
+              onPress={() => {
+                const addr = sanitizeEmailAddress(tour.customerEmail);
+                if (addr) Linking.openURL(`mailto:${addr}`).catch(() => {});
+              }}
               className="flex-row items-center mt-0.5 py-0.5"
             >
               <Text className="text-blue-400 text-xs">✉️ {tour.customerEmail}</Text>

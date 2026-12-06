@@ -48,17 +48,9 @@ export default function CalendarScreen() {
         
         setMarkedDates(marks);
       }
-    } catch (error) {
-      console.warn('[Calendar] Offline/Error fetching tours, displaying demo tour schedule');
-      const today = new Date().toISOString().split('T')[0];
-      setMarkedDates({
-        [today]: { marked: true, dotColor: colors.telemetry.moving, selected: true, selectedColor: colors.telemetry.moving, selectedTextColor: '#FFFFFF' },
-        '2026-10-26': { marked: true, dotColor: colors.telemetry.moving, selected: true, selectedColor: colors.telemetry.moving, selectedTextColor: '#FFFFFF' },
-        '2026-10-27': { marked: true, dotColor: colors.telemetry.moving, selected: true, selectedColor: colors.telemetry.moving, selectedTextColor: '#FFFFFF' },
-        '2026-10-28': { marked: true, dotColor: colors.telemetry.moving, selected: true, selectedColor: colors.telemetry.moving, selectedTextColor: '#FFFFFF' },
-        '2026-10-29': { marked: true, dotColor: colors.primary[500], selected: true, selectedColor: colors.primary[500], selectedTextColor: '#FFFFFF' },
-        '2026-10-30': { marked: true, dotColor: colors.primary[500], selected: true, selectedColor: colors.primary[500], selectedTextColor: '#FFFFFF' },
-      });
+    } catch (error: any) {
+      console.warn('[Calendar] Unable to load tour calendar:', error?.response?.status || error?.message || 'network_error');
+      setMarkedDates({});
     } finally {
       setLoading(false);
     }

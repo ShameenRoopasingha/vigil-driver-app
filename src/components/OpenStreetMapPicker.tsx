@@ -582,6 +582,15 @@ export default function OpenStreetMapPicker({
       }
     });
 
+    function escapeMapHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     window.renderMultiRoutes = function(dataStr) {
       try {
         var data = (typeof dataStr === 'string') ? JSON.parse(dataStr) : dataStr;
@@ -610,7 +619,7 @@ export default function OpenStreetMapPicker({
           var originLabel = isRoundTrip ? 'A • B' : 'A';
           var originPin = createTeardropPin(originLabel, originColor, isRoundTrip);
           originMarker = L.marker([data.origin.lat, data.origin.lon], { icon: originPin }).addTo(map);
-          originMarker.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:' + originColor + ';">' + (isRoundTrip ? 'Start & Finish (Round Trip)' : 'Origin') + '</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + (data.origin.name || '') + '</div></div>');
+          originMarker.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:' + originColor + ';">' + (isRoundTrip ? 'Start & Finish (Round Trip)' : 'Origin') + '</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + escapeMapHtml(data.origin.name || '') + '</div></div>');
           points.push([data.origin.lat, data.origin.lon]);
         }
 
@@ -620,7 +629,7 @@ export default function OpenStreetMapPicker({
             var stopColor = '#2563eb';
             var stopPin = createTeardropPin('' + (idx + 1), stopColor, false);
             var sm = L.marker([s.lat, s.lon], { icon: stopPin }).addTo(map);
-            sm.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:#2563eb;">Stop ' + (idx + 1) + '</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + (s.name || '') + '</div></div>');
+            sm.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:#2563eb;">Stop ' + (idx + 1) + '</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + escapeMapHtml(s.name || '') + '</div></div>');
             stopMarkers.push(sm);
             points.push([s.lat, s.lon]);
           });
@@ -632,7 +641,7 @@ export default function OpenStreetMapPicker({
           var destLabel = 'B';
           var destPin = createTeardropPin(destLabel, destColor, false);
           destMarker = L.marker([data.destination.lat, data.destination.lon], { icon: destPin }).addTo(map);
-          destMarker.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:#e11d48;">Destination</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + (data.destination.name || '') + '</div></div>');
+          destMarker.bindPopup('<div style="font-family:-apple-system,sans-serif;padding:3px;"><div style="font-weight:700;font-size:12px;color:#e11d48;">Destination</div><div style="font-size:11px;color:#0f172a;margin-top:2px;">' + escapeMapHtml(data.destination.name || '') + '</div></div>');
           points.push([data.destination.lat, data.destination.lon]);
         }
 
@@ -1162,7 +1171,7 @@ export default function OpenStreetMapPicker({
       <View style={styles.mapContainer}>
         <WebView
           ref={webViewRef}
-          originWhitelist={['*']}
+          originWhitelist={['about:blank', 'https://*']}
           source={{ html: generateLeafletHtml(pickup.lat, pickup.lon) }}
           style={styles.webView}
           nestedScrollEnabled={true}

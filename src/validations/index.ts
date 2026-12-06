@@ -11,8 +11,8 @@ export const DriverLoginInputSchema = z.object({
     .email('Please enter a valid email address (e.g. driver@domain.com)'),
   password: z
     .string()
-    .min(1, 'Password is required')
-    .min(4, 'Password must be at least 4 characters long'),
+    .min(8, 'Password must be at least 8 characters long')
+    .max(72, 'Password must not exceed 72 characters'),
 });
 
 export type DriverLoginInput = z.infer<typeof DriverLoginInputSchema>;
@@ -36,6 +36,10 @@ export const DriverEmailUpdateSchema = z.object({
     .trim()
     .min(1, 'Email address cannot be empty')
     .email('Please enter a valid email address format (e.g. driver@domain.com)'),
+  currentPassword: z
+    .string()
+    .min(1, 'Current password is required to update your email address')
+    .max(200),
 });
 
 export type DriverEmailUpdateInput = z.infer<typeof DriverEmailUpdateSchema>;
@@ -50,7 +54,8 @@ export const DriverPasswordChangeSchema = z
       .min(1, 'Current password is required to authorize this change'),
     newPassword: z
       .string()
-      .min(6, 'New password must be at least 6 characters long'),
+      .min(8, 'New password must be at least 8 characters long')
+      .max(72, 'New password must not exceed 72 characters'),
     confirmPassword: z
       .string()
       .min(1, 'Please confirm your new password'),

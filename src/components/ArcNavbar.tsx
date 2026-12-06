@@ -609,7 +609,7 @@ export default function ArcNavbar() {
       <View style={{ width: 0, height: 0, opacity: 0, position: 'absolute' }}>
         <WebView
           ref={audioWebviewRef}
-          originWhitelist={['*']}
+          originWhitelist={['about:blank']}
           source={{ html: AUDIO_HTML }}
           javaScriptEnabled
           domStorageEnabled
